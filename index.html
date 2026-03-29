@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HabboLiso</title>
+<style>
+body {font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin:0; padding:10px; max-width:1200px; margin-left:auto; margin-right:auto; background:#f0f2f5; color:#333;}
+h1,h2{text-align:center; margin-bottom:10px;}
+button{border:none;border-radius:5px;padding:6px 12px;cursor:pointer;transition:.2s;font-weight:600;}
+button:hover{opacity:.85;}
+#search{width:100%; max-width:400px; padding:10px; margin:auto; display:block; border-radius:8px; border:1px solid #ccc; font-size:16px;}
+.category-btns{display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin:10px 0;}
+.category-btns button{background:#4CAF50; color:white;}
+.subcategories{display:none; flex-wrap:wrap; gap:5px; justify-content:center; margin-bottom:15px;}
+.subcategories button{background:#2196F3; color:white;}
+#wishlist-btn{display:block; margin:0 auto 15px auto; background:#FF9800; color:white;}
+#view-toggle{display:flex; justify-content:center; gap:10px; margin-bottom:15px;}
+#view-toggle button.active{background:#1E88E5; color:white;}
+.container{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:15px; margin:15px 0; transition:all .3s;}
+.item-card{background:white; padding:10px; border-radius:12px; text-align:center; box-shadow:0 4px 12px rgba(0,0,0,0.08); position:relative; transition:transform .2s, box-shadow .2s;}
+.item-card:hover{transform:translateY(-4px); box-shadow:0 8px 20px rgba(0,0,0,0.12);}
+.item-card img{width:100%; border-radius:10px; cursor:pointer; transition:border .2s;}
+.item-card img.selected{border:3px solid #1E88E5;}
+.favorite-btn{position:absolute; top:5px; right:5px; background:transparent; font-size:20px; cursor:pointer;}
+.list-mode .container{display:block;}
+.list-mode .item-card{display:flex; align-items:center; gap:15px;}
+.list-mode .item-card img{width:80px; border-radius:8px;}
+.list-mode .item-card .btns{margin-left:auto; display:flex; flex-direction:column; gap:5px;}
+#popular-items{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:15px; margin-top:30px;}
+.suggestion-list{position:absolute; background:white; border:1px solid #ccc; width:100%; max-width:400px; z-index:1000; border-radius:6px;}
+.suggestion-list div{padding:6px; cursor:pointer;}
+.suggestion-list div:hover{background:#f0f0f0;}
+@media(max-width:768px){.list-mode .item-card{flex-direction:column;}.list-mode .item-card .btns{flex-direction:row;margin-left:0;gap:5px;}}
+</style>
+</head>
+<body>
+
+<h1>HabboLiso</h1>
+
+<!-- Busca -->
+<div style="position:relative;">
+<input type="text" id="search" placeholder="Buscar itens...">
+<div id="suggestions" class="suggestion-list" style="display:none;"></div>
+</div>
+
+<!-- Categorias -->
+<div class="category-btns">
+<button data-main="Visuais">Visuais ▼</button>
+</div>
+<div class="subcategories" id="visual-subs">
+<button data-category="Rostos">Rostos</button>
+<button data-category="Penteados">Penteados</button>
+<button data-category="Chapéus">Chapéus</button>
+<button data-category="Acessórios de cabeça">Acessórios de cabeça</button>
+<button data-category="Óculos">Óculos</button>
+<button data-category="Máscara">Máscara</button>
+<button data-category="Camisas">Camisas</button>
+<button data-category="Estampas">Estampas</button>
+<button data-category="Casacos">Casacos</button>
+<button data-category="Acessórios">Acessórios</button>
+<button data-category="Calças">Calças</button>
+<button data-category="Sapatos">Sapatos</button>
+<button data-category="Cintos">Cintos</button>
+<button data-category="Pets">Pets</button>
+<button data-category="Aleatórios">Aleatórios</button>
+<button data-category="Efeitos">Efeitos</button>
+</div>
+
+<!-- Lista de desejos -->
+<button id="wishlist-btn">Lista de desejos</button>
+
+<!-- Seletor de visualização -->
+<div id="view-toggle">
+<button id="grid-view" class="active">Grade</button>
+<button id="list-view">Lista</button>
+</div>
+
+<!-- Catálogo -->
+<div id="items-container" class="container"></div>
+
+<!-- Itens populares -->
+<h2 id="popular-title">🔥 Itens Populares</h2>
+<div id="popular-items"></div>
+
+<script>
+let items=[],favorites=JSON.parse(localStorage.getItem("favorites")||"[]");
+const CREDITS_TO_REAL=0.20,WHATSAPP_PHONE="48991139208";
+
+// Abrir WhatsApp
+function openWhatsApp(itemName,price){
+const message=`Olá! Quero comprar: ${itemName}. Valor: R$${price}`;
+window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(message)}`,"_blank");
+}
+
+// Exibir itens
+function displayItems(itemsToShow){
+const container=document.getElementById("items-container"); container.innerHTML="";
+itemsToShow.forEach(item=>{
+const div=document.createElement("div"); div.classList.add("item-card");
+div.innerHTML=`<img src="${item.img}" alt="${item.name}">
+<h3>${item.name}</h3>
+<p>R$${item.realPrice}</p>
+<div class="btns"><button onclick="openWhatsApp('${item.name}', ${item.realPrice})">Comprar</button></div>
+<span class="favorite-btn">${favorites.includes(item.name)?"❤️":"🤍"}</span>`;
+div.querySelector(".favorite-btn").addEventListener("click",()=>{
+if(favorites.includes(item.name)){favorites=favorites.filter(i=>i!==item.name);}else{favorites.push(item.name);}
+localStorage.setItem("favorites",JSON.stringify(favorites));
+updateFavorites();
+});
+container.appendChild(div);
+});
+}
+
+// Itens populares
+let popularLoaded=0;
+const popularChunk=20;
+function displayPopularItems(initial=false){
+const container=document.getElementById("popular-items");
+if(initial) container.innerHTML="";
+let start=popularLoaded;
+let end=popularLoaded+popularChunk;
+const chunk=items.slice(start,end);
+chunk.forEach(item=>{
+const div=document.createElement("div"); div.classList.add("item-card");
+div.innerHTML=`<img src="${item.img}" alt="${item.name}">
+<h3>${item.name}</h3>
+<p>R$${item.realPrice}</p>
+<div class="btns"><button onclick="openWhatsApp('${item.name}', ${item.realPrice})">Comprar</button></div>`;
+container.appendChild(div);
+});
+popularLoaded=end;
+}
+
+// Scroll infinito
+window.addEventListener("scroll",()=>{
+if(window.innerHeight+window.scrollY>=document.body.offsetHeight-100 && document.getElementById("popular-items").style.display!="none"){
+displayPopularItems();
+}
+});
+
+// Lista de desejos
+function updateFavorites(){
+displayItems(items);
+}
+
+// Botão lista de desejos
+document.getElementById("wishlist-btn").addEventListener("click",()=>{
+const container=document.getElementById("items-container");
+container.innerHTML="";
+displayItems(items.filter(i=>favorites.includes(i.name)));
+document.getElementById("popular-items").style.display="none";
+document.getElementById("popular-title").style.display="none";
+});
+
+// Categorias
+document.querySelectorAll(".category-btns button").forEach(btn=>{
+btn.addEventListener("click",()=>{
+document.getElementById("visual-subs").style.display=document.getElementById("visual-subs").style.display==="flex"?"none":"flex";
+});
+});
+document.querySelectorAll("#visual-subs button").forEach(sub=>{
+sub.addEventListener("click",()=>{
+displayItems(items.filter(i=>i.category===sub.dataset.category));
+document.getElementById("popular-items").style.display="none";
+document.getElementById("popular-title").style.display="none";
+});
+});
+
+// Busca inteligente
+const searchInput=document.getElementById("search"),suggestionsDiv=document.getElementById("suggestions");
+searchInput.addEventListener("input",e=>{
+const term=e.target.value.toLowerCase();
+if(term===""){displayPopularItems(true); document.getElementById("popular-items").style.display="grid"; document.getElementById("popular-title").style.display="block"; return;}
+const filtered=items.filter(i=>i.name.toLowerCase().includes(term));
+suggestionsDiv.innerHTML="";
+filtered.slice(0,5).forEach(item=>{
+const div=document.createElement("div"); div.textContent=item.name;
+div.addEventListener("click",()=>{searchInput.value=item.name; displayItems([item]); suggestionsDiv.style.display="none"; document.getElementById("popular-items").style.display="none"; document.getElementById("popular-title").style.display="none";});
+suggestionsDiv.appendChild(div);
+});
+suggestionsDiv.style.display=filtered.length>0?"block":"none";
+displayItems(filtered);
+});
+
+// Alternar Grade / Lista
+document.getElementById("grid-view").addEventListener("click",()=>{
+document.getElementById("items-container").classList.remove("list-mode");
+document.getElementById("grid-view").classList.add("active");
+document.getElementById("list-view").classList.remove("active");
+});
+document.getElementById("list-view").addEventListener("click",()=>{
+document.getElementById("items-container").classList.add("list-mode");
+document.getElementById("list-view").classList.add("active");
+document.getElementById("grid-view").classList.remove("active");
+});
+
+// Carregar itens (API ou fallback)
+async function loadItems(){
+try{
+const response=await fetch("https://api.habboapi.net/marketplace");
+const data=await response.json();
+items=data.map(obj=>({name: obj.item_name, price: obj.lowest_price, realPrice:(obj.lowest_price*CREDITS_TO_REAL).toFixed(2), img: obj.image_url, category: obj.category||"Outros"}));
+displayPopularItems(true);
+updateFavorites();
+}catch(err){
+console.error("API falhou, usando itens de exemplo",err);
+items=[
+{name:"Penteado Samurai",price:50,realPrice:(50*CREDITS_TO_REAL).toFixed(2),img:"https://i.imgur.com/Exemplo1.png",category:"Penteados"},
+{name:"Óculos Redondos",price:30,realPrice:(30*CREDITS_TO_REAL).toFixed(2),img:"https://i.imgur.com/Exemplo2.png",category:"Óculos"},
+{name:"Camisa Azul",price:40,realPrice:(40*CREDITS_TO_REAL).toFixed(2),img:"https://i.imgur.com/Exemplo3.png",category:"Camisas"},
+{name:"Sapato Vermelho",price:25,realPrice:(25*CREDITS_TO_REAL).toFixed(2),img:"https://i.imgur.com/Exemplo4.png",category:"Sapatos"},
+{name:"Chapéu Cowboy",price:60,realPrice:(60*CREDITS_TO_REAL).toFixed(2),img:"https://i.imgur.com/Exemplo5.png",category:"Chapéu"}
+];
+displayPopularItems(true);
+updateFavorites();
+}
+}
+window.addEventListener("load",loadItems);
+</script>
+
+</body>
+</html>
